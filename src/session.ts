@@ -44,7 +44,7 @@ export class ErankSession extends DurableObject<Env> {
     if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
     let response = await this.raw(path, { method: "GET" });
     this.lastRequestAt = Date.now();
-    if ([301, 302, 401, 419].includes(response.status)) {
+    if ([301, 302, 401, 403, 419].includes(response.status)) {
       await this.clearCookies();
       await this.login();
       response = await this.raw(path, { method: "GET" });
