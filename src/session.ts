@@ -89,7 +89,10 @@ export class ErankSession extends DurableObject<Env> {
     headers.set("Referer", `${BASE}/`);
     headers.set("X-Requested-With", "XMLHttpRequest");
     headers.set("X-User-Agent", "erank-app/3.0");
-    const response = await fetch(`${BASE}${path}`, {
+    // eRank 403s Cloudflare egress; relay/relay.ts forwards from a non-Cloudflare host.
+    const relay = this.env.ERANK_RELAY_URL && this.env.ERANK_RELAY_KEY ? this.env.ERANK_RELAY_URL : undefined;
+    if (relay) headers.set("X-Relay-Key", this.env.ERANK_RELAY_KEY!);
+    const response = await fetch(`${relay?.replace(/\/$/, "") ?? BASE}${path}`, {
       ...init, headers, redirect: "manual", signal: AbortSignal.timeout(30_000),
     });
     for (const line of response.headers.getSetCookie()) {

@@ -61,6 +61,17 @@ npm run check
 npx wrangler dev
 ```
 
+## Relay
+
+eRank returns 403 to requests from Cloudflare egress. `relay/relay.ts` is a tiny Bun service that forwards only to `members.erank.com` and requires an `X-Relay-Key` header. Run it on any non-Cloudflare host, expose it over HTTPS, then set `ERANK_RELAY_URL` and `ERANK_RELAY_KEY` as Worker secrets. Without them, the Worker calls eRank directly.
+
+```sh
+RELAY_KEY=$(openssl rand -hex 32) bun run relay/relay.ts   # listens on 127.0.0.1:8790
+bun test relay/
+```
+
+`relay/erank-relay.service` is a systemd user unit that reads `~/.config/erank-mcp/relay.env`.
+
 ## Notes
 
 - Authentication uses Laravel Sanctum cookies. The Worker fetches a CSRF cookie, posts the account credentials to `/api/login`, and stores the returned cookies in the Durable Object.
