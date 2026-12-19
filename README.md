@@ -17,7 +17,6 @@ In `wrangler.local.jsonc`, replace `erank.example.com` with a hostname on a Clou
 ```sh
 WRANGLER_CONFIG=wrangler.local.jsonc npm run deploy
 npx wrangler secret put ERANK_USERNAME --config wrangler.local.jsonc
-npx wrangler secret put ERANK_PASSWORD --config wrangler.local.jsonc
 npx wrangler secret put MCP_BEARER --config wrangler.local.jsonc
 ```
 
@@ -36,8 +35,14 @@ The custom-domain route creates its DNS record on first deploy.
 | `listing_audit` | SEO scores, issues, performance, price, and tag analysis for one listing |
 | `shop_info` | Public eRank data for an Etsy shop |
 | `my_shops` | Shops connected to the account and its dashboard profile |
+| `login_start` | Email a one-time eRank sign-in code to the account |
+| `login_finish` | Finish signing in with that code |
 
-Read-only. Results stay cached for about one hour.
+Read-only apart from signing in. Results stay cached for about one hour.
+
+## Signing in
+
+eRank removed password login in December 2026; it now emails a one-time code. When a tool answers "eRank session expired", call `login_start`, read the code from the eRank account's inbox, then call `login_finish` with it. eRank sets the session cookie for six months, though it can end a session sooner.
 
 ## Raw HTTP
 
@@ -61,11 +66,22 @@ npm run check
 npx wrangler dev
 ```
 
+## Relay
+
+eRank returns 403 to requests from Cloudflare egress. `relay/relay.ts` is a tiny Bun service that forwards only to `members.erank.com` and requires an `X-Relay-Key` header. Run it on any non-Cloudflare host, expose it over HTTPS, then set `ERANK_RELAY_URL` and `ERANK_RELAY_KEY` as Worker secrets. Without them, the Worker calls eRank directly.
+
+```sh
+RELAY_KEY=$(openssl rand -hex 32) bun run relay/relay.ts   # listens on 127.0.0.1:8790
+bun test relay/
+```
+
+`relay/erank-relay.service` is a systemd user unit that reads `~/.config/erank-mcp/relay.env`.
+
 ## Notes
 
-- Authentication uses Laravel Sanctum cookies. The Worker fetches a CSRF cookie, posts the account credentials to `/api/login`, and stores the returned cookies in the Durable Object.
+- Authentication uses Laravel Sanctum cookies. `login_start` fetches a CSRF cookie and posts the email to `/api/auth/email`; `login_finish` posts the code to `/api/auth/verify-code`. The Durable Object keeps the cookies.
 - eRank rejects authenticated API requests without a browser `User-Agent`. The Worker sends the same Chrome user agent as the source client.
-- Credentials are Worker secrets and are sent only to `members.erank.com`.
+- `ERANK_USERNAME` (the account email) is a Worker secret, sent only to `members.erank.com`.
 - `/mcp` requires `MCP_BEARER`. `/` and `/health` are public.
 - The Worker ports the client logic directly and does not use Node APIs such as `fs`, `process`, or `Buffer`.
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=erank-relay: forwards the erank-mcp Worker's requests to members.erank.com
+After=network-online.target
+
+[Service]
+EnvironmentFile=%h/.config/erank-mcp/relay.env
+ExecStart=%h/.bun/bin/bun run %h/Development/Personal/erank-mcp-cloudflare-workers/relay/relay.ts
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

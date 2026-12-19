@@ -22,7 +22,7 @@ const query = { country, marketplace };
 
 export async function createMcpServer(): Promise<McpServer> {
   const server = new McpServer({ name: "erank-mcp", version: "0.1.0" }, {
-    instructions: "Unofficial read-only eRank (Etsy SEO) MCP for one account. Start with keyword_stats or related_searches for keyword research; listing_audit for a specific Etsy listing id; shop_info for any public Etsy shop. Results are cached ~1h; be gentle.",
+    instructions: "Unofficial read-only eRank (Etsy SEO) MCP for one account. If a tool says the session expired, call login_start, ask the user for the code eRank emails them, then call login_finish. Start with keyword_stats or related_searches for keyword research; listing_audit for a specific Etsy listing id; shop_info for any public Etsy shop. Results are cached ~1h; be gentle.",
   });
 
   server.tool("keyword_stats", "Return search metrics and the recent trend for a keyword, using country USA and marketplace etsy by default.",
@@ -84,6 +84,13 @@ export async function createMcpServer(): Promise<McpServer> {
     const [profile] = await Promise.allSettled([s.api("/api/dashboard/shop-profile")]);
     return { shops, profile: profile.status === "fulfilled" ? profile.value : null };
   }));
+
+  server.tool("login_start", "Sign in to eRank: email a one-time code to the account's address. Use only when another tool says the session expired.",
+    {}, () => run(async () => ({ ...await session().startLogin(), next: "Ask the user for the code from eRank's email, then call login_finish." })));
+
+  server.tool("login_finish", "Finish signing in to eRank with the one-time code from the email that login_start sent.",
+    { code: z.string().trim().min(4).max(12).describe("The code from eRank's sign-in email") },
+    ({ code }) => run(() => session().finishLogin(code)));
 
   return server;
 }
